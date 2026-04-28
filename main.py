@@ -37,8 +37,10 @@ if __name__ == '__main__':
     dV2 = V2 - VT_a
 
     angle_delta_V = -1*np.pi/3
-    T1 = {'Name':'LEO','Maneuver':'delta_V','Result':dV1,'Location':np.pi/2,'Reference_Frame':'Earth','Check':'angle'}
-    T2 = {'Name':'LEO','Maneuver':'delta_V','Result':dV2,'Location':o_moon,'Reference_Frame':'Earth','Check':'apoapsis'}
+    T1 = {'Name':'LEO','Maneuver':'delta_V','Result':3.13e3,'Location':-np.pi/4,'Reference_Frame':'Earth','Check':'angle'}
+    T2 = {'Name':'LEO','Maneuver':'delta_V','Result':0.8e3,'Location':-np.pi,'Reference_Frame':'Earth','Check':'true_anomaly'}
+    T3 = {'Name': 'LEO', 'Maneuver': 'delta_V', 'Result': -dV2/5, 'Location': -np.pi / 1.5, 'Reference_Frame': 'Earth',
+          'Check': 'true_anomaly'}
     Trajectory_dict_list = [T1,T2]
     Satellite.add_Trajectory(Trajectory_dict_list)
     Bodys = [Sun,Earth,Moon,Satellite]
@@ -49,11 +51,11 @@ if __name__ == '__main__':
     Sys.r_moon = r_moon
 
     Sys.dt_min = 1e-3
-    Sys.dt_max = 1e3
+    Sys.dt_max = 1e5
     Sys.e_max = 1e-3
 
 
-    t = [0,24*3600*10]
+    t = [0,24*3600*200]
 
     t_all, x_all = Sys.run_sim(t,50)
 
@@ -70,6 +72,6 @@ if __name__ == '__main__':
     xs = pos/AU
 
     # Sys.plot(Bodys, pos, pos[2:4, :], [-363300e3, 363300e3], [-363300e3, 363300e3],'')
-    Sys.plot_animate(Bodys, pos, pos[2:4, :], [-363300e3, 363300e3], [-363300e3, 363300e3],'')
+    Sys.plot_animate(Bodys, pos, pos[2:4, :], [-363300e3*2, 363300e3*2], [-363300e3*2, 363300e3*2],'')
     h = 1
     h=1

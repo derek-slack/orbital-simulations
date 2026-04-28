@@ -46,7 +46,7 @@ class Orbits():
         x_new = x + (1 / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
         return x_new
 
-    def rk45(self, x, dt, T, dt_maneuver):
+    def rk45(self, x, dt, T, dt_maneuver, x_all):
         stop = False
         perform_maneuver = False
 
@@ -61,7 +61,6 @@ class Orbits():
 
         k7 = dt * self.solve_x_dot(x_new_5, T)
 
-        # These coefficients are (Weight_5th - Weight_4th)
         e_coeffs = [35 / 384 - 5179 / 57600, 0, 500 / 1113 - 7571 / 16695, 125 / 192 - 393 / 640,
                     -2187 / 6784 + 92097 / 339200, 11 / 84 - 187 / 2100, -1 / 40]
 
@@ -100,6 +99,7 @@ class Orbits():
                         omega_maneuver = planet.Trajectory[planet.stage]['Location']
                         for j, B in enumerate(self.all_bodys):
                             if B.name == planet.Trajectory[planet.stage]['Reference_Frame']:
+
                                 if omega_old[j,i] < omega_maneuver < omega_new[j,i]:
                                     dt_maneuver = True
                                     if abs(omega_new[j,i]-omega_maneuver) > man_tol:
@@ -107,19 +107,56 @@ class Orbits():
                                         stop = False
                                     else:
                                         stop = True
-                    elif planet.Trajectory[planet.stage]['Check'] == 'apoapsis':
+                    elif planet.Trajectory[planet.stage]['Check'] == 'distance':
                         r_maneuver = planet.Trajectory[planet.stage]['Location']
                         for j, B in enumerate(self.all_bodys):
                             if B.name == planet.Trajectory[planet.stage]['Reference_Frame']:
-                                r_current = np.linalg.norm(x[(i*2):(i*2)+2,0] - x[(j*2):(j*2)+2,0])
-                                r_new = np.linalg.norm(x_new_5[(i*2):(i*2)+2,0] - x_new_5[(j*2):(j*2)+2,0])
-                                if r_new < r_current:
+                                r_current = np.linalg.norm(x[(i*2),:] - x[(j*2),:])-r_maneuver
+                                r_new = np.linalg.norm(x_new_5[(i*2),:] - x_new_5[(j*2),:])-r_maneuver
+                                if r_new < 0 < r_current :
                                     dt_maneuver = True
                                     if abs(r_new - r_maneuver) > 10:
                                         dt = dt * 0.5
                                         stop = False
                                     else:
                                         stop = True
+                    elif planet.Trajectory[planet.stage]['Check'] == 'apoapsis':
+                        for j, B in enumerate(self.all_bodys):
+                            if B.name == planet.Trajectory[planet.stage]['Reference_Frame']:
+                                x_old = x_all[-2]
+                                r_old = np.linalg.norm(x_old[(i * 2), :] - x_old[(j * 2), :])
+                                r_current = np.linalg.norm(x[(i * 2), :] - x[(j * 2), :])
+                                r_new = np.linalg.norm(x_new_5[(i * 2), :] - x_new_5[(j * 2), :])
+                                if r_new < r_current and r_current>r_old:
+                                    dt_maneuver = True
+                                    if (r_current - r_new) > 1e-7:  # Use a small tolerance
+                                        dt = dt * 0.5
+                                        stop = False
+                                    else:
+                                        stop = True
+                    elif planet.Trajectory[planet.stage]['Check'] == 'true_anomaly':
+                        for j, B in enumerate(self.all_bodys):
+                            if B.name == planet.Trajectory[planet.stage]['Reference_Frame']:
+                                nu_maneuver = planet.Trajectory[planet.stage]['Location']
+                                e, e_vec = planet.x_to_e(x[(i * 2):(i * 2) + 2, :],
+                                                                         x[(j * 2):(j * 2) + 2, :], B.mu)
+                                nu_old = planet.e_to_nu(x[(i * 2):(i * 2) + 2, :],
+                                                            x[(j * 2):(j * 2) + 2, :],
+                                                            e_vec) - nu_maneuver
+
+                                e_current, e_vec_current = planet.x_to_e(x_new_5[(i * 2):(i * 2) + 2, :],
+                                                         x_new_5[(j * 2):(j * 2) + 2, :], B.mu)
+                                nu_current = planet.e_to_nu(x_new_5[(i * 2):(i * 2) + 2, :], x_new_5[(j * 2):(j * 2) + 2, :],
+                                                    e_vec_current) - nu_maneuver
+                                if nu_old < 0 < nu_current or nu_current<0<nu_old:
+                                    dt_maneuver = True
+                                    if (nu_current - nu_maneuver) > 1e-7:  # Use a small tolerance
+                                        dt = dt * 0.5
+                                        stop = False
+                                    else:
+                                        stop = True
+
+
 
         if dt_maneuver and stop:
             dt_maneuver = False
@@ -139,6 +176,7 @@ class Orbits():
         i=0
         manuever = False
         burned = False
+        self.burn_location = []
         while ti < t[1]:
             stop = False
             dt_manuever = False
@@ -151,13 +189,14 @@ class Orbits():
                         print(planet.x)
                         planet.trajectory_change(self.all_bodys,x_now,j)
                         print(planet.x)
+                        self.burn_location.append(planet.x)
                         planet.stage += 1
                         manuever = False
 
                 xs[j * 2:(j * 2) + 2, :] = planet.x
             x_all.append(xs.copy())
             while not stop:
-                x_new, dt, stop, dt_manuever, perform_manuever = self.rk45(xs,dt,T, dt_manuever)
+                x_new, dt, stop, dt_manuever, perform_manuever = self.rk45(xs,dt,T, dt_manuever, x_all)
                 if perform_manuever:
                     manuever = True
                 print(dt)
@@ -265,6 +304,8 @@ class Orbits():
         print(f'W = {omega[1,3]}')
         return omega
 
+
+
     def mypause(self,interval):
         backend = plt.rcParams['backend']
         if backend in matplotlib.rcsetup.interactive_bk:
@@ -307,6 +348,9 @@ class Orbits():
         earth_patch = mpatches.Circle([0, 0], self.r_earth)
         ax.add_patch(earth_patch)
 
+        # Create an empty line that only draws red dots ('ro')
+        burn_scatter, = ax.plot([], [], 'ro', markersize=100, zorder=6, label='Maneuvers')
+
         ax.legend()
 
         # Keep a reference to the title so we can update it and return it for blitting
@@ -324,8 +368,10 @@ class Orbits():
 
             title_obj.set_text("")
 
+            burn_scatter.set_data([], [])  # Clear the dots
+
             # Collect all artists to be redrawn
-            artists = [title_obj]
+            artists = [title_obj,burn_scatter]
             for line, trail in zip(lines, full_trails):
                 if line is not None:
                     artists.extend([line, trail])
@@ -359,6 +405,21 @@ class Orbits():
                             if i == moon_index and moon_patch is not None:
                                 moon_patch.center = (current_x, current_y)
 
+                        # Update the burn locations
+                        if len(self.burn_location) > 0:
+                            # Convert list of [x, y] to a numpy array for easy slicing
+                            burn_x = []
+                            burn_y = []
+                            for x_burn in self.burn_location:
+
+                                # Extract all X coordinates and all Y coordinates
+                                burn_x.append(x_burn[0, 0] - ref_body[0,k])
+                                burn_y.append(x_burn[0, 1] - ref_body[1,k])
+
+                            burn_scatter.set_data(np.array(burn_x), np.array(burn_y))
+                        else:
+                            # If no burns have happened yet, pass empty lists
+                            burn_scatter.set_data([], [])
             title_obj.set_text(f"Step {k}")
 
             # Return the updated artists for this frame
@@ -384,6 +445,8 @@ class Orbits():
         # CRITICAL: Always return or assign the animation object.
         # If `ani` gets garbage collected, the animation will freeze entirely.
         return ani
+
+
 
 
 

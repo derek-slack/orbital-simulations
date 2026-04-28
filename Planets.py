@@ -37,7 +37,37 @@ class Body():
 
         return omega
 
+    def x_to_e(self,x, x_ref, body_mu):
+        r = x[0,:] - x_ref[0,:]
+        v = x[1,:] - x_ref[1,:]
 
+        r3 = np.concatenate([r, [0]])
+        v3 = np.concatenate([v, [0]])
+        h = np.cross(r3,v3)
+
+        eps = (np.linalg.norm(v3)**2)/2 - body_mu/r3
+
+        e_vec = np.cross(v3,h)/body_mu - r3/np.linalg.norm(r3)
+
+        e = np.linalg.norm(e_vec)
+
+        return e, e_vec
+
+    def e_to_nu(self,x,x_ref,e_vec):
+        r = x[0, :] - x_ref[0, :]
+        v = x[1, :] - x_ref[1, :]
+
+        r3 = np.concatenate([r, [0]])
+        v3 = np.concatenate([v, [0]])
+
+        rdv = np.dot(r3,v3)
+
+        if rdv>0:
+            nu = np.arccos(np.dot(e_vec,r3)/(np.linalg.norm(e_vec)*np.linalg.norm(r3)))
+        elif rdv < 0:
+            nu = - np.arccos(np.dot(e_vec, r3) / (np.linalg.norm(e_vec) * np.linalg.norm(r3)))
+
+        return nu
 
     def add_Trajectory(self,Trajectory_dict_list):
         self.Trajectory = Trajectory_dict_list
